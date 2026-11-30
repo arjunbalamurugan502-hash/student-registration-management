@@ -11,6 +11,12 @@
     "build": "vite build",
     "preview": "vite preview",
     "server": "node server/index.js",
+    "pages:dev": "npm run build && wrangler pages dev dist --ip 127.0.0.1",
+    "deploy:pages": "npm run build && wrangler pages deploy dist --project-name=student-registration-management",
+    "pages:create": "wrangler pages project create student-registration-management --production-branch main",
+    "d1:create": "wrangler d1 create student-registration-management",
+    "migrate:d1:local": "wrangler d1 migrations apply student-registration-management --local",
+    "migrate:d1:remote": "wrangler d1 migrations apply student-registration-management --remote",
     "test": "node --test"
   },
   "dependencies": {
@@ -20,6 +26,7 @@
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.2.1",
-    "vite": "^5.4.14"
+    "vite": "^5.4.14",
+    "wrangler": "^4.169.1"
   }
 }

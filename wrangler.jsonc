@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "student-registration-management",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-11-30",
+  "d1_databases": [
+    {
+      "binding": "STUDENT_DB",
+      "database_name": "student-registration-management",
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "migrations_dir": "./migrations"
+    }
+  ]
+}
