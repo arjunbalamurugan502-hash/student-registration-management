@@ -10,11 +10,13 @@ let directory;
 let database;
 let server;
 let baseUrl;
+const adminPassword = "test-admin-password-for-api";
+const sessionSecret = "test-session-secret-with-at-least-32-characters";
 
 before(async () => {
   directory = await mkdtemp(join(tmpdir(), "student-api-test-"));
   database = createDatabase(join(directory, "students.sqlite"));
-  server = createApiServer(database);
+  server = createApiServer(database, { adminPassword, sessionSecret });
   await new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(0, "127.0.0.1", resolve);
@@ -32,7 +34,29 @@ test("student API validates, persists, updates, and deletes records", async () =
   const healthResponse = await fetch(`${baseUrl}/api/health`);
   assert.deepEqual(await healthResponse.json(), { status: "ok" });
 
-  const emptyListResponse = await fetch(`${baseUrl}/api/students`);
+  const unauthenticatedListResponse = await fetch(`${baseUrl}/api/students`);
+  assert.equal(unauthenticatedListResponse.status, 401);
+
+  const badLoginResponse = await fetch(`${baseUrl}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password: "wrong-password" }),
+  });
+  assert.equal(badLoginResponse.status, 401);
+
+  const loginResponse = await fetch(`${baseUrl}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password: adminPassword }),
+  });
+  assert.equal(loginResponse.status, 200);
+  const sessionCookie = loginResponse.headers
+    .get("set-cookie")
+    .split(";")[0];
+
+  const emptyListResponse = await fetch(`${baseUrl}/api/students`, {
+    headers: { Cookie: sessionCookie },
+  });
   assert.deepEqual((await emptyListResponse.json()).students, []);
 
   const invalidResponse = await fetch(`${baseUrl}/api/students`, {
@@ -64,13 +88,24 @@ test("student API validates, persists, updates, and deletes records", async () =
   assert.equal(createdStudent.name, details.name);
 
   const listResponse = await fetch(`${baseUrl}/api/students`);
-  assert.equal((await listResponse.json()).students[0].id, createdStudent.id);
+  assert.equal(listResponse.status, 401);
+
+  const authenticatedListResponse = await fetch(`${baseUrl}/api/students`, {
+    headers: { Cookie: sessionCookie },
+  });
+  assert.equal(
+    (await authenticatedListResponse.json()).students[0].id,
+    createdStudent.id,
+  );
 
   const updatedResponse = await fetch(
     `${baseUrl}/api/students/${encodeURIComponent(createdStudent.id)}`,
     {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: sessionCookie,
+      },
       body: JSON.stringify({ ...details, name: "Jordan Morgan" }),
     },
   );
@@ -79,10 +114,26 @@ test("student API validates, persists, updates, and deletes records", async () =
 
   const deletedResponse = await fetch(
     `${baseUrl}/api/students/${encodeURIComponent(createdStudent.id)}`,
-    { method: "DELETE" },
+    { method: "DELETE", headers: { Cookie: sessionCookie } },
   );
   assert.equal(deletedResponse.status, 204);
 
   const finalListResponse = await fetch(`${baseUrl}/api/students`);
-  assert.deepEqual((await finalListResponse.json()).students, []);
+  assert.equal(finalListResponse.status, 401);
+  const authenticatedFinalListResponse = await fetch(`${baseUrl}/api/students`, {
+    headers: { Cookie: sessionCookie },
+  });
+  assert.deepEqual(
+    (await authenticatedFinalListResponse.json()).students,
+    [],
+  );
+
+  const logoutResponse = await fetch(`${baseUrl}/api/auth/logout`, {
+    method: "POST",
+    headers: { Cookie: sessionCookie },
+  });
+  assert.equal((await logoutResponse.json()).authenticated, false);
+  assert.match(logoutResponse.headers.get("set-cookie"), /Max-Age=0/);
+  const loggedOutListResponse = await fetch(`${baseUrl}/api/students`);
+  assert.equal(loggedOutListResponse.status, 401);
 });

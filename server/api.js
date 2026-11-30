@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 import { validateStudentDetails } from "../shared/studentData.js";
+import { createAdminAuth } from "./auth.js";
 
 const MAX_BODY_BYTES = 16 * 1024;
 const studentFields = [
@@ -81,7 +82,20 @@ function sendError(response, error) {
   sendJson(response, 500, { message: "An unexpected server error occurred." });
 }
 
-export function createApiServer(database) {
+export function createApiServer(
+  database,
+  {
+    adminPassword = process.env.ADMIN_PASSWORD,
+    sessionSecret = process.env.SESSION_SECRET,
+    secureCookies = process.env.NODE_ENV === "production",
+  } = {},
+) {
+  const adminAuth = createAdminAuth({
+    adminPassword,
+    sessionSecret,
+    secureCookies,
+  });
+
   return createServer(async (request, response) => {
     try {
       const url = new URL(request.url, "http://127.0.0.1");
@@ -89,6 +103,44 @@ export function createApiServer(database) {
       if (url.pathname === "/api/health" && request.method === "GET") {
         sendJson(response, 200, { status: "ok" });
         return;
+      }
+
+      if (url.pathname === "/api/auth/session" && request.method === "GET") {
+        sendJson(response, 200, {
+          authenticated: adminAuth.isAuthenticated(request),
+        });
+        return;
+      }
+
+      if (url.pathname === "/api/auth/login" && request.method === "POST") {
+        if (!adminAuth.isConfigured()) {
+          throw new ApiError(
+            503,
+            "Administrator access is not configured on this server.",
+          );
+        }
+        const body = await readJsonBody(request);
+        if (!adminAuth.matchesPassword(body.password)) {
+          throw new ApiError(401, "The administrator password is incorrect.");
+        }
+        response.setHeader("Set-Cookie", adminAuth.createCookie());
+        sendJson(response, 200, { authenticated: true });
+        return;
+      }
+
+      if (url.pathname === "/api/auth/logout" && request.method === "POST") {
+        response.setHeader("Set-Cookie", adminAuth.clearCookie());
+        sendJson(response, 200, { authenticated: false });
+        return;
+      }
+
+      if (
+        (url.pathname === "/api/students" ||
+          /^\/api\/students\/[^/]+$/.test(url.pathname)) &&
+        request.method !== "POST" &&
+        !adminAuth.isAuthenticated(request)
+      ) {
+        throw new ApiError(401, "Administrator sign-in is required.");
       }
 
       if (url.pathname === "/api/students" && request.method === "GET") {
@@ -119,6 +171,9 @@ export function createApiServer(database) {
         }
 
         if (request.method === "PUT") {
+          if (!adminAuth.isAuthenticated(request)) {
+            throw new ApiError(401, "Administrator sign-in is required.");
+          }
           const details = getStudentDetails(await readJsonBody(request));
           const student = database.updateStudent(id, details);
           if (!student) throw new ApiError(404, "Student was not found.");
@@ -127,6 +182,9 @@ export function createApiServer(database) {
         }
 
         if (request.method === "DELETE") {
+          if (!adminAuth.isAuthenticated(request)) {
+            throw new ApiError(401, "Administrator sign-in is required.");
+          }
           if (!database.deleteStudent(id)) {
             throw new ApiError(404, "Student was not found.");
           }

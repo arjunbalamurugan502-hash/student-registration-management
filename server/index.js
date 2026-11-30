@@ -1,13 +1,17 @@
+import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { createApiServer } from "./api.js";
 import { createDatabase } from "./database.js";
 
+const envFile = resolve(process.cwd(), ".env");
+if (existsSync(envFile)) process.loadEnvFile(envFile);
+
 const databasePath = fileURLToPath(new URL("./data/students.sqlite", import.meta.url));
 const database = createDatabase(databasePath);
 const server = createApiServer(database);
 const host = process.env.HOST || "127.0.0.1";
-const port = Number(process.env.API_PORT || 3001);
+const port = Number(process.env.API_PORT || process.env.PORT || 3001);
 
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("API_PORT must be a valid TCP port.");
