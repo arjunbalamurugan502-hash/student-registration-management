@@ -1,0 +1,17 @@
+CREATE DATABASE IF NOT EXISTS student_db
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+USE student_db;
+
+CREATE TABLE IF NOT EXISTS students (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  full_name VARCHAR(100) NOT NULL,
+  email VARCHAR(254) NOT NULL,
+  department VARCHAR(100) NOT NULL,
+  age TINYINT UNSIGNED NOT NULL,
+  registration_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  CONSTRAINT uq_students_email UNIQUE (email),
+  CONSTRAINT chk_students_age CHECK (age BETWEEN 1 AND 120)
+);
