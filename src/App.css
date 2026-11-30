@@ -110,6 +110,22 @@
   font-weight: 700;
 }
 
+.admin-login-link,
+.logout-button {
+  border: 0;
+  background: transparent;
+  color: #4269ca;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.admin-login-link:hover,
+.logout-button:hover {
+  color: var(--blue-dark);
+  text-decoration: underline;
+}
+
 .page-content {
   width: min(1320px, calc(100% - 64px));
   margin: 0 auto;
@@ -415,6 +431,13 @@ h1 {
   letter-spacing: -0.5px;
 }
 
+.privacy-note {
+  margin: -7px 0 16px;
+  color: #78849b;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
 .heading-icon {
   display: grid;
   width: 31px;
@@ -595,6 +618,45 @@ h1 {
 .form-actions button:disabled {
   cursor: wait;
   opacity: 0.7;
+}
+
+.admin-login-form {
+  display: grid;
+  max-width: 360px;
+  gap: 10px;
+  padding: 8px 0 18px;
+}
+
+.admin-login-form label {
+  color: #46536b;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.admin-login-form input {
+  height: 39px;
+  padding: 0 11px;
+  border: 1px solid #e3e8f0;
+  border-radius: 6px;
+  color: #36435b;
+  font-size: 12px;
+}
+
+.admin-login-form input:focus {
+  border-color: #80a1f2;
+  outline: 3px solid rgba(51, 102, 232, 0.1);
+}
+
+.admin-login-form .submit-button {
+  justify-self: start;
+  margin-top: 3px;
+}
+
+.login-description {
+  margin-bottom: 5px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
 }
 
 .submit-button {

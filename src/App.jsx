@@ -2,9 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import {
   createStudent,
   deleteStudent,
+  getAdminSession,
   getStudents,
+  loginAdmin,
+  logoutAdmin,
   updateStudent,
 } from "./api/students.js";
+import AdminLogin from "./components/AdminLogin.jsx";
 import Dashboard from "./components/Dashboard.jsx";
 import Navbar from "./components/Navbar.jsx";
 import SearchBar from "./components/SearchBar.jsx";
@@ -16,6 +20,7 @@ function App() {
   const [students, setStudents] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [editingStudent, setEditingStudent] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [notice, setNotice] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [apiError, setApiError] = useState("");
@@ -23,15 +28,17 @@ function App() {
 
   useEffect(() => {
     let active = true;
-    getStudents()
-      .then((savedStudents) => {
-        if (active) {
-          setStudents(savedStudents);
-          setApiError("");
-        }
+    getAdminSession()
+      .then(({ authenticated }) => {
+        if (!active) return undefined;
+        setIsAdmin(authenticated);
+        if (!authenticated) return undefined;
+        return getStudents().then((savedStudents) => {
+          if (active) setStudents(savedStudents);
+        });
       })
       .catch((error) => {
-        console.error("Could not load student records from the API.", error);
+        console.error("Could not initialize the student app.", error);
         if (active) setApiError(error.message);
       })
       .finally(() => {
@@ -75,9 +82,39 @@ function App() {
     }
 
     const newStudent = await createStudent(studentDetails);
-    setStudents((currentStudents) => [newStudent, ...currentStudents]);
+    if (isAdmin) {
+      setStudents((currentStudents) => [newStudent, ...currentStudents]);
+    }
     setApiError("");
-    setNotice({ type: "success", text: "Student registered successfully." });
+    setNotice({
+      type: "success",
+      text: isAdmin
+        ? "Student registered successfully."
+        : "Your registration was submitted successfully.",
+    });
+  }
+
+  async function handleLogin(password) {
+    await loginAdmin(password);
+    const savedStudents = await getStudents();
+    setStudents(savedStudents);
+    setIsAdmin(true);
+    setApiError("");
+    setNotice({ type: "success", text: "Signed in as administrator." });
+  }
+
+  async function handleLogout() {
+    try {
+      await logoutAdmin();
+      setStudents([]);
+      setEditingStudent(null);
+      setIsAdmin(false);
+      setNotice(null);
+      setApiError("");
+    } catch (error) {
+      console.error("Could not sign out.", error);
+      setApiError(error.message);
+    }
   }
 
   function handleEditStudent(student) {
@@ -112,14 +149,20 @@ function App() {
 
   return (
     <div className="app-shell" id="top">
-      <Navbar />
+      <Navbar isAdmin={isAdmin} onLogout={handleLogout} />
       <main className="page-content">
         <section className="welcome-section" aria-labelledby="page-title">
           <div>
-            <p className="eyebrow">CAMPUS ADMINISTRATION</p>
-            <h1 id="page-title">Student management</h1>
+            <p className="eyebrow">
+              {isAdmin ? "CAMPUS ADMINISTRATION" : "STUDENT REGISTRATION"}
+            </p>
+            <h1 id="page-title">
+              {isAdmin ? "Student management" : "Student registration"}
+            </h1>
             <p className="welcome-copy">
-              A clear view of your student community, all in one place.
+              {isAdmin
+                ? "A clear view of your student community, all in one place."
+                : "Complete the form to submit your student registration."}
             </p>
           </div>
           <a className="primary-button welcome-action" href="#registration">
@@ -134,19 +177,25 @@ function App() {
           </div>
         )}
 
-        <Dashboard students={students} />
+        {isAdmin && <Dashboard students={students} />}
 
         <section className="content-grid" aria-label="Student administration">
           <div className="panel registration-panel" id="registration" ref={formRef}>
             <div className="panel-heading">
               <div>
-                <p className="eyebrow">STUDENT RECORD</p>
-                <h2>{editingStudent ? "Edit student" : "Register a student"}</h2>
+                  <p className="eyebrow">STUDENT RECORD</p>
+                  <h2>{editingStudent ? "Edit student" : "Register a student"}</h2>
               </div>
               <span className="heading-icon" aria-hidden="true">
                 {editingStudent ? "✎" : "＋"}
               </span>
             </div>
+            {!isAdmin && !editingStudent && (
+              <p className="privacy-note">
+                Your personal information is visible only to authorized
+                administrators.
+              </p>
+            )}
             {notice && (
               <div className={`notice notice-${notice.type}`} role="status">
                 <span aria-hidden="true">✓</span> {notice.text}
@@ -162,28 +211,40 @@ function App() {
           <section className="panel students-panel" id="students">
             <div className="panel-heading students-heading">
               <div>
-                <p className="eyebrow">DIRECTORY</p>
-                <h2>All students</h2>
+                <p className="eyebrow">
+                  {isAdmin ? "DIRECTORY" : "ADMINISTRATOR"}
+                </p>
+                <h2>{isAdmin ? "All students" : "Admin access"}</h2>
               </div>
-              <span className="student-count">
-                {filteredStudents.length}{" "}
-                {filteredStudents.length === 1 ? "student" : "students"}
-              </span>
+              {isAdmin && (
+                <span className="student-count">
+                  {filteredStudents.length}{" "}
+                  {filteredStudents.length === 1 ? "student" : "students"}
+                </span>
+              )}
             </div>
-            <SearchBar searchTerm={searchTerm} onSearch={setSearchTerm} />
-            <StudentList
-              students={filteredStudents}
-              isLoading={isLoading}
-              hasSearch={Boolean(searchTerm.trim())}
-              onEdit={handleEditStudent}
-              onDelete={handleDeleteStudent}
-            />
+            {isAdmin ? (
+              <>
+                <SearchBar searchTerm={searchTerm} onSearch={setSearchTerm} />
+                <StudentList
+                  students={filteredStudents}
+                  isLoading={isLoading}
+                  hasSearch={Boolean(searchTerm.trim())}
+                  onEdit={handleEditStudent}
+                  onDelete={handleDeleteStudent}
+                />
+              </>
+            ) : (
+              <AdminLogin onLogin={handleLogin} />
+            )}
           </section>
         </section>
 
         <footer className="page-footer">
           <span>Campus Student Management</span>
-          <span>Student records are saved in the local database</span>
+          <span>
+            Student records are visible only to authorized administrators.
+          </span>
         </footer>
       </main>
     </div>
