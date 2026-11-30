@@ -3,6 +3,7 @@ async function request(path, options = {}) {
   try {
     response = await fetch(path, {
       ...options,
+      credentials: "same-origin",
       headers: {
         ...(options.body ? { "Content-Type": "application/json" } : {}),
         ...options.headers,
@@ -22,6 +23,21 @@ async function request(path, options = {}) {
     throw new Error(result?.message || `The student API returned ${response.status}.`);
   }
   return result;
+}
+
+export function getAdminSession() {
+  return request("/api/auth/session");
+}
+
+export function loginAdmin(password) {
+  return request("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ password }),
+  });
+}
+
+export function logoutAdmin() {
+  return request("/api/auth/logout", { method: "POST" });
 }
 
 export async function getStudents() {
