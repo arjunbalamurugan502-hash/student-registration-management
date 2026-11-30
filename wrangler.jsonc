@@ -7,7 +7,7 @@
     {
       "binding": "STUDENT_DB",
       "database_name": "student-registration-management",
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "database_id": "bdc57697-6920-4f16-9842-5590d8be7e46",
       "migrations_dir": "./migrations"
     }
   ]
