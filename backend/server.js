@@ -3,7 +3,21 @@ require("dotenv").config();
 const { createApp } = require("./app");
 const pool = require("./db");
 
+if (
+  typeof process.env.ADMIN_PASSWORD !== "string" ||
+  process.env.ADMIN_PASSWORD.length < 16
+) {
+  throw new Error("ADMIN_PASSWORD must contain at least 16 characters.");
+}
+if (
+  typeof process.env.SESSION_SECRET !== "string" ||
+  process.env.SESSION_SECRET.length < 32
+) {
+  throw new Error("SESSION_SECRET must contain at least 32 characters.");
+}
+
 const port = Number(process.env.PORT || 3000);
+const host = process.env.HOST || "127.0.0.1";
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("PORT must be a valid TCP port.");
 }
@@ -11,7 +25,7 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 async function startServer() {
   await pool.query("SELECT 1");
 
-  const server = createApp(pool).listen(port, () => {
+  const server = createApp(pool).listen(port, host, () => {
     console.log(`Student API listening at http://localhost:${port}`);
   });
 

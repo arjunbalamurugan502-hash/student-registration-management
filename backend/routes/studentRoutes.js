@@ -5,15 +5,21 @@ const {
   validateStudentId,
 } = require("../middleware/validateStudent");
 
-function createStudentRouter(pool) {
+function createStudentRouter(pool, requireAdmin, registrationLimiter) {
   const router = express.Router();
   const controller = createStudentController(pool);
 
-  router.get("/", controller.listStudents);
-  router.post("/", validateStudent, controller.createStudent);
-  router.get("/:id", validateStudentId, controller.getStudent);
-  router.put("/:id", validateStudentId, validateStudent, controller.updateStudent);
-  router.delete("/:id", validateStudentId, controller.deleteStudent);
+  router.get("/", requireAdmin, controller.listStudents);
+  router.post("/", registrationLimiter, validateStudent, controller.createStudent);
+  router.get("/:id", requireAdmin, validateStudentId, controller.getStudent);
+  router.put(
+    "/:id",
+    requireAdmin,
+    validateStudentId,
+    validateStudent,
+    controller.updateStudent,
+  );
+  router.delete("/:id", requireAdmin, validateStudentId, controller.deleteStudent);
 
   return router;
 }

@@ -7,6 +7,7 @@ existing React app or its local SQLite API.
 
 - Node.js 22.13 or newer and npm
 - MySQL Server
+- Cloudflare Tunnel (`cloudflared`) for a temporary public URL
 - Postman (optional, for trying the requests below)
 
 ## 1. Install and configure
@@ -19,8 +20,10 @@ npm install
 Copy-Item .env.example .env
 ```
 
-Edit `.env` and set `DB_USER` and `DB_PASSWORD` to a MySQL account that
-can create databases. Keep `.env` private; it is ignored by Git.
+Edit `.env` and set the MySQL credentials, a private `ADMIN_PASSWORD` of at
+least 16 characters, and a random `SESSION_SECRET` of at least 32 characters.
+Set `COOKIE_SECURE=true` when using the public HTTPS tunnel. Keep `.env`
+private; it is ignored by Git.
 
 ## 2. Create the database and table
 
@@ -44,13 +47,46 @@ npm start
 ```
 
 The server checks its MySQL connection before listening at
-`http://localhost:3000`. To run in development mode with automatic restarts:
+`http://localhost:3000`, bound to this computer only. To run in development
+mode with automatic restarts:
 
 ```powershell
 npm run dev
 ```
 
 Check `GET http://localhost:3000/health` for `{ "status": "ok" }`.
+Opening `http://localhost:3000/` returns a JSON list of API endpoints.
+
+## Public access from other devices
+
+For a temporary public HTTPS link, keep the API running and open a second
+terminal. Run:
+
+```powershell
+cloudflared tunnel --url http://127.0.0.1:3000
+```
+
+Cloudflare prints a public `https://...trycloudflare.com` URL. Open that URL on
+another device; it displays the API endpoint list. Use that URL as the base for
+the Postman requests below. Keep MySQL, the API, and the tunnel running, and do
+not close the terminal running the tunnel. A quick-tunnel URL is temporary and
+changes when the tunnel restarts; it is intended for demos, not permanent
+hosting. Do not use real student information on a temporary demo deployment.
+
+## Public and administrator access
+
+- `POST /students` is public so students can register. Registration is
+  rate-limited.
+- `GET /students`, `GET /students/:id`, `PUT /students/:id`, and
+  `DELETE /students/:id` require administrator sign-in.
+- `POST /admin/login`, `POST /admin/logout`, and `GET /admin/session` manage
+  the administrator session. Sign-in attempts are rate-limited.
+
+To sign in in Postman, send `POST /admin/login` with
+`{ "password": "<ADMIN_PASSWORD from your local .env>" }`. Postman stores the
+HttpOnly session cookie from the response; use that cookie for the protected
+student requests. The session expires after eight hours. Never share or commit
+`.env`, the admin password, or the session secret.
 
 ## API fields and responses
 
@@ -89,6 +125,9 @@ and reasons.
 Set the method and URL as listed. For `POST` and `PUT`, choose **Body → raw →
 JSON** and use the sample above.
 
+For protected requests, first sign in using `POST /admin/login` as described
+above. Postman should send the returned session cookie automatically.
+
 ### Register a student
 
 - `POST http://localhost:3000/students`
@@ -115,17 +154,20 @@ the same email again returns `409 Conflict`.
 ### List students
 
 - `GET http://localhost:3000/students`
+- Requires an administrator session.
 - Expected: `200 OK`, with `{ "students": [...] }` (an empty array if none exist).
 
 ### Get one student
 
 - `GET http://localhost:3000/students/1`
+- Requires an administrator session.
 - Expected: `200 OK`, with `{ "student": { ... } }`.
 - An unknown ID returns `404 Not Found`.
 
 ### Update a student
 
 - `PUT http://localhost:3000/students/1`
+- Requires an administrator session.
 - Body: all four editable fields, for example the registration JSON with a
   changed `department`.
 - Expected: `200 OK`, with `{ "message": "Student updated successfully.",
@@ -134,6 +176,7 @@ the same email again returns `409 Conflict`.
 ### Delete a student
 
 - `DELETE http://localhost:3000/students/1`
+- Requires an administrator session.
 - Expected: `200 OK`, with
   `{ "message": "Student deleted successfully." }`.
 - An unknown ID returns `404 Not Found`.
@@ -150,8 +193,9 @@ backend/
   config/schema.sql       MySQL database and table definition
   controllers/            CRUD request handlers
   middleware/             Request validation and centralized errors
-  routes/                 Student API routes
+  routes/                 Student and administrator API routes
   spec/api.js             API tests (uses an in-memory test double)
+  middleware/adminAuth.js Signed administrator sessions
   .env.example            Safe environment-variable template
   app.js                  Express application
   db.js                   MySQL connection pool
