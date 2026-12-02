@@ -27,23 +27,25 @@ function createApp(pool, authOptions) {
       name: "Student Management API",
       status: "ok",
       endpoints: {
-        health: "GET /health",
-        registerStudent: "POST /students",
-        adminLogin: "POST /admin/login",
-        adminSession: "GET /admin/session",
-        listStudents: "GET /students (admin sign-in required)",
-        getStudent: "GET /students/:id (admin sign-in required)",
-        updateStudent: "PUT /students/:id (admin sign-in required)",
-        deleteStudent: "DELETE /students/:id (admin sign-in required)",
+        health: "GET /api/health",
+        registerStudent: "POST /api/students",
+        adminLogin: "POST /api/auth/login",
+        adminSession: "GET /api/auth/session",
+        listStudents: "GET /api/students (admin sign-in required)",
+        searchStudents:
+          "GET /api/students/search/:keyword (admin sign-in required)",
+        getStudent: "GET /api/students/:id (admin sign-in required)",
+        updateStudent: "PUT /api/students/:id (admin sign-in required)",
+        deleteStudent: "DELETE /api/students/:id (admin sign-in required)",
       },
     });
   });
-  app.get("/health", (request, response) => {
+  app.get("/api/health", (request, response) => {
     response.json({ status: "ok" });
   });
-  app.use("/admin", createAdminRouter(adminAuth));
+  app.use("/api/auth", createAdminRouter(adminAuth));
   app.use(
-    "/students",
+    "/api/students",
     createStudentRouter(pool, requireAdmin(adminAuth), registrationLimiter),
   );
   app.use(notFound);

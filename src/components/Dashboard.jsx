@@ -1,4 +1,8 @@
 function Dashboard({ students }) {
+  const today = new Date().toISOString().slice(0, 10);
+  const activeCount = students.filter(
+    (student) => !student.admissionDate || student.admissionDate <= today,
+  ).length;
   const departmentCount = new Set(
     students.map((student) => student.department).filter(Boolean),
   ).size;
@@ -21,6 +25,17 @@ function Dashboard({ students }) {
         </div>
         <strong className="stat-value">{students.length}</strong>
         <span className="stat-caption">Registered student records</span>
+      </article>
+
+      <article className="stat-card">
+        <div className="stat-card-top">
+          <span className="stat-label">Active students</span>
+          <span className="stat-icon stat-violet" aria-hidden="true">
+            ✓
+          </span>
+        </div>
+        <strong className="stat-value">{activeCount}</strong>
+        <span className="stat-caption">Admission date reached</span>
       </article>
 
       <article className="stat-card">

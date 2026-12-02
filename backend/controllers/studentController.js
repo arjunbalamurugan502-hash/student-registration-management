@@ -1,92 +1,66 @@
-const studentColumns = `
-  id AS studentId,
-  full_name AS fullName,
-  email AS emailAddress,
-  department,
-  age,
-  registration_date AS registrationDate
-`;
+const { createStudentModel } = require("../models/studentModel");
 
 function createStudentController(pool) {
+  const students = createStudentModel(pool);
+
   return {
     async listStudents(request, response) {
-      const [students] = await pool.execute(
-        `SELECT ${studentColumns} FROM students ORDER BY id DESC`,
-      );
-      response.json({ students });
+      response.json({ students: await students.list() });
+    },
+
+    async searchStudents(request, response) {
+      const keyword = request.params.keyword.trim();
+      if (!keyword) {
+        response.status(400).json({
+          error: { message: "Search keyword cannot be empty." },
+        });
+        return;
+      }
+
+      response.json({ students: await students.search(keyword) });
     },
 
     async getStudent(request, response) {
-      const [students] = await pool.execute(
-        `SELECT ${studentColumns} FROM students WHERE id = ?`,
-        [request.studentId],
-      );
-      if (students.length === 0) {
+      const student = await students.findById(request.studentId);
+      if (!student) {
         response.status(404).json({
           error: { message: "Student was not found." },
         });
         return;
       }
 
-      response.json({ student: students[0] });
+      response.json(student);
     },
 
     async createStudent(request, response) {
-      const { fullName, emailAddress, department, age } = request.studentDetails;
-      const [result] = await pool.execute(
-        `INSERT INTO students (full_name, email, department, age)
-         VALUES (?, ?, ?, ?)`,
-        [fullName, emailAddress, department, age],
-      );
-      const [students] = await pool.execute(
-        `SELECT ${studentColumns} FROM students WHERE id = ?`,
-        [result.insertId],
-      );
-
-      response.status(201).json({
-        message: "Student registered successfully.",
-        student: students[0],
-      });
+      const student = await students.create(request.studentDetails);
+      response.status(201).json(student);
     },
 
     async updateStudent(request, response) {
-      const { fullName, emailAddress, department, age } = request.studentDetails;
-      await pool.execute(
-        `UPDATE students
-         SET full_name = ?, email = ?, department = ?, age = ?
-         WHERE id = ?`,
-        [fullName, emailAddress, department, age, request.studentId],
+      const student = await students.update(
+        request.studentId,
+        request.studentDetails,
       );
-      const [students] = await pool.execute(
-        `SELECT ${studentColumns} FROM students WHERE id = ?`,
-        [request.studentId],
-      );
-      if (students.length === 0) {
+      if (!student) {
         response.status(404).json({
           error: { message: "Student was not found." },
         });
         return;
       }
 
-      response.json({
-        message: "Student updated successfully.",
-        student: students[0],
-      });
+      response.json(student);
     },
 
     async deleteStudent(request, response) {
-      const [result] = await pool.execute(
-        "DELETE FROM students WHERE id = ?",
-        [request.studentId],
-      );
-      if (result.affectedRows === 0) {
+      if (!(await students.delete(request.studentId))) {
         response.status(404).json({
           error: { message: "Student was not found." },
         });
         return;
       }
 
-      response.json({ message: "Student deleted successfully." });
+      response.status(204).end();
     },
   };
 }

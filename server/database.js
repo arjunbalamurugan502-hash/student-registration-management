@@ -12,8 +12,11 @@ const studentColumns = `
   gender,
   department,
   course,
+  year_of_study AS yearOfStudy,
+  admission_date AS admissionDate,
   address,
   created_at AS createdAt,
+  created_at AS registrationDate,
   updated_at AS updatedAt
 `;
 
@@ -32,10 +35,39 @@ export function createDatabase(databasePath) {
       gender TEXT NOT NULL,
       department TEXT NOT NULL,
       course TEXT NOT NULL,
+      year_of_study INTEGER NOT NULL DEFAULT 1,
+      admission_date TEXT NOT NULL DEFAULT '1970-01-01',
       address TEXT NOT NULL,
       created_at TEXT NOT NULL,
       updated_at TEXT
     );
+  `);
+
+  const existingColumns = new Set(
+    database.prepare("PRAGMA table_info(students)").all().map((column) => column.name),
+  );
+  if (!existingColumns.has("year_of_study")) {
+    database.exec(
+      "ALTER TABLE students ADD COLUMN year_of_study INTEGER NOT NULL DEFAULT 1",
+    );
+  }
+  if (!existingColumns.has("admission_date")) {
+    database.exec("ALTER TABLE students ADD COLUMN admission_date TEXT");
+    database.exec(`
+      UPDATE students
+      SET admission_date = substr(created_at, 1, 10)
+      WHERE admission_date IS NULL
+    `);
+  } else {
+    database.exec(`
+      UPDATE students
+      SET admission_date = substr(created_at, 1, 10)
+      WHERE admission_date = '1970-01-01'
+    `);
+  }
+  database.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_students_email
+    ON students(email COLLATE NOCASE)
   `);
 
   const findStudent = database.prepare(
@@ -44,19 +76,26 @@ export function createDatabase(databasePath) {
   const createStudent = database.prepare(`
     INSERT INTO students (
       id, name, email, phone, date_of_birth, gender, department, course,
-      address, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+      year_of_study, admission_date, address, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
   `);
   const updateStudent = database.prepare(`
     UPDATE students
     SET name = ?, email = ?, phone = ?, date_of_birth = ?, gender = ?,
-        department = ?, course = ?, address = ?, updated_at = ?
+        department = ?, course = ?, year_of_study = ?, admission_date = ?,
+        address = ?, updated_at = ?
     WHERE id = ?
   `);
   const deleteStudent = database.prepare("DELETE FROM students WHERE id = ?");
   const listStudents = database.prepare(
     `SELECT ${studentColumns} FROM students ORDER BY created_at DESC, id DESC`,
   );
+  const searchStudents = database.prepare(`
+    SELECT ${studentColumns}
+    FROM students
+    WHERE id LIKE ? OR name LIKE ? COLLATE NOCASE
+    ORDER BY created_at DESC, id DESC
+  `);
 
   function makeUniqueId() {
     for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -70,6 +109,10 @@ export function createDatabase(databasePath) {
 
   return {
     listStudents: () => listStudents.all(),
+    searchStudents(keyword) {
+      const search = `%${keyword}%`;
+      return searchStudents.all(search, search);
+    },
     getStudent: (id) => findStudent.get(id),
     createStudent(details) {
       const student = {
@@ -87,6 +130,8 @@ export function createDatabase(databasePath) {
         student.gender,
         student.department,
         student.course,
+        student.yearOfStudy,
+        student.admissionDate,
         student.address,
         student.createdAt,
       );
@@ -102,6 +147,8 @@ export function createDatabase(databasePath) {
         details.gender,
         details.department,
         details.course,
+        details.yearOfStudy,
+        details.admissionDate,
         details.address,
         updatedAt,
         id,

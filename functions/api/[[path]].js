@@ -11,6 +11,8 @@ const FIELDS = [
   "gender",
   "department",
   "course",
+  "yearOfStudy",
+  "admissionDate",
   "address",
 ];
 const COLUMNS = `
@@ -22,8 +24,11 @@ const COLUMNS = `
   gender,
   department,
   course,
+  year_of_study AS yearOfStudy,
+  admission_date AS admissionDate,
   address,
   created_at AS createdAt,
+  created_at AS registrationDate,
   updated_at AS updatedAt
 `;
 
@@ -72,7 +77,11 @@ function getStudentDetails(body) {
   const details = Object.fromEntries(
     FIELDS.map((field) => [
       field,
-      typeof body[field] === "string" ? body[field].trim() : "",
+      field === "yearOfStudy"
+        ? Number(body[field])
+        : typeof body[field] === "string"
+          ? body[field].trim()
+          : "",
     ]),
   );
   const errors = validateStudentDetails(details);
@@ -177,8 +186,8 @@ async function createStudent(database, details) {
     .prepare(
       `INSERT INTO students (
         id, name, email, phone, date_of_birth, gender, department, course,
-        address, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+        year_of_study, admission_date, address, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
     )
     .bind(
       id,
@@ -189,6 +198,8 @@ async function createStudent(database, details) {
       details.gender,
       details.department,
       details.course,
+      details.yearOfStudy,
+      details.admissionDate,
       details.address,
       createdAt,
     )
@@ -198,6 +209,7 @@ async function createStudent(database, details) {
     ...details,
     id,
     createdAt,
+    registrationDate: createdAt,
     updatedAt: null,
   };
 }
@@ -207,6 +219,11 @@ function errorResponse(error) {
     return jsonResponse(error.status, {
       message: error.message,
       ...(error.details ? { errors: error.details } : {}),
+    });
+  }
+  if (/UNIQUE constraint failed: students\.email/i.test(error?.message || "")) {
+    return jsonResponse(409, {
+      message: "A student with this email already exists.",
     });
   }
   console.error("Student API request failed.", error);
@@ -259,7 +276,10 @@ export async function onRequest({ request, env }) {
       );
     }
 
-    const studentPath = pathname === "/api/students" || /^\/api\/students\/[^/]+$/.test(pathname);
+    const studentPath =
+      pathname === "/api/students" ||
+      /^\/api\/students\/[^/]+$/.test(pathname) ||
+      /^\/api\/students\/search\/[^/]+$/.test(pathname);
     if (studentPath && request.method !== "POST") {
       if (!(await isAuthenticated(request, env.SESSION_SECRET))) {
         throw new HttpError(401, "Administrator sign-in is required.");
@@ -279,6 +299,26 @@ export async function onRequest({ request, env }) {
         getStudentDetails(await readJson(request)),
       );
       return jsonResponse(201, student);
+    }
+
+    const searchMatch = pathname.match(/^\/api\/students\/search\/(.+)$/);
+    if (searchMatch && request.method === "GET") {
+      let keyword;
+      try {
+        keyword = decodeURIComponent(searchMatch[1]).trim();
+      } catch {
+        throw new HttpError(400, "Search keyword is invalid.");
+      }
+      if (!keyword) throw new HttpError(400, "Search keyword cannot be empty.");
+      const result = await env.STUDENT_DB.prepare(`
+        SELECT ${COLUMNS}
+        FROM students
+        WHERE id LIKE ? OR name LIKE ? COLLATE NOCASE
+        ORDER BY created_at DESC, id DESC
+      `)
+        .bind(`%${keyword}%`, `%${keyword}%`)
+        .all();
+      return jsonResponse(200, { students: result.results });
     }
 
     const match = pathname.match(/^\/api\/students\/([^/]+)$/);
@@ -306,7 +346,8 @@ export async function onRequest({ request, env }) {
         const updateResult = await env.STUDENT_DB.prepare(`
           UPDATE students
           SET name = ?, email = ?, phone = ?, date_of_birth = ?, gender = ?,
-              department = ?, course = ?, address = ?, updated_at = ?
+              department = ?, course = ?, year_of_study = ?, admission_date = ?,
+              address = ?, updated_at = ?
           WHERE id = ?
         `)
           .bind(
@@ -317,6 +358,8 @@ export async function onRequest({ request, env }) {
             details.gender,
             details.department,
             details.course,
+            details.yearOfStudy,
+            details.admissionDate,
             details.address,
             updatedAt,
             id,

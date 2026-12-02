@@ -20,7 +20,11 @@ async function request(path, options = {}) {
 
   const result = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new Error(result?.message || `The student API returned ${response.status}.`);
+    throw new Error(
+      result?.message ||
+        result?.error?.message ||
+        `The student API returned ${response.status}.`,
+    );
   }
   return result;
 }

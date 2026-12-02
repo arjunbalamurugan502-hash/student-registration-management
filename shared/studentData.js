@@ -32,6 +32,8 @@ const requiredFields = {
   gender: "Gender",
   department: "Department",
   course: "Course",
+  yearOfStudy: "Year of study",
+  admissionDate: "Admission date",
   address: "Address",
 };
 
@@ -71,6 +73,27 @@ export function validateStudentDetails(values) {
     } else if (dateOfBirth > new Date().toISOString().slice(0, 10)) {
       errors.dateOfBirth = "Date of birth cannot be in the future.";
     }
+  }
+
+  const admissionDate = String(values.admissionDate || "");
+  if (admissionDate) {
+    const parsedDate = new Date(`${admissionDate}T00:00:00.000Z`);
+    const isValidDate =
+      /^\d{4}-\d{2}-\d{2}$/.test(admissionDate) &&
+      !Number.isNaN(parsedDate.getTime()) &&
+      parsedDate.toISOString().slice(0, 10) === admissionDate;
+    if (!isValidDate) {
+      errors.admissionDate = "Enter a valid admission date.";
+    }
+  }
+
+  const yearOfStudy = Number(values.yearOfStudy);
+  if (
+    !Number.isInteger(yearOfStudy) ||
+    yearOfStudy < 1 ||
+    yearOfStudy > 8
+  ) {
+    errors.yearOfStudy = "Select a year of study from 1 to 8.";
   }
 
   if (values.gender && !genderOptions.includes(values.gender)) {

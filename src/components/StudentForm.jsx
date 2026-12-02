@@ -13,6 +13,8 @@ const initialValues = {
   gender: "",
   department: "",
   course: "",
+  yearOfStudy: "1",
+  admissionDate: new Date().toISOString().slice(0, 10),
   address: "",
 };
 
@@ -70,6 +72,8 @@ function StudentForm({ editingStudent, onSave, onCancelEdit }) {
         gender: values.gender,
         department: values.department,
         course: values.course,
+        yearOfStudy: Number(values.yearOfStudy),
+        admissionDate: values.admissionDate,
         address: values.address.trim(),
       });
       setValues(initialValues);
@@ -260,6 +264,48 @@ function StudentForm({ editingStudent, onSave, onCancelEdit }) {
             ))}
           </select>
           {renderError("course")}
+        </div>
+
+        <div className="form-field">
+          <label htmlFor="yearOfStudy">
+            Year of study <span className="required-mark">*</span>
+          </label>
+          <select
+            id="yearOfStudy"
+            name="yearOfStudy"
+            value={values.yearOfStudy}
+            onChange={handleChange}
+            aria-invalid={Boolean(errors.yearOfStudy)}
+            aria-describedby={
+              errors.yearOfStudy ? "yearOfStudy-error" : undefined
+            }
+          >
+            <option value="">Select year</option>
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((year) => (
+              <option key={year} value={year}>
+                Year {year}
+              </option>
+            ))}
+          </select>
+          {renderError("yearOfStudy")}
+        </div>
+
+        <div className="form-field">
+          <label htmlFor="admissionDate">
+            Admission date <span className="required-mark">*</span>
+          </label>
+          <input
+            id="admissionDate"
+            name="admissionDate"
+            type="date"
+            value={values.admissionDate}
+            onChange={handleChange}
+            aria-invalid={Boolean(errors.admissionDate)}
+            aria-describedby={
+              errors.admissionDate ? "admissionDate-error" : undefined
+            }
+          />
+          {renderError("admissionDate")}
         </div>
 
         <div className="form-field full-width">

@@ -10,6 +10,7 @@ function createStudentRouter(pool, requireAdmin, registrationLimiter) {
   const controller = createStudentController(pool);
 
   router.get("/", requireAdmin, controller.listStudents);
+  router.get("/search/:keyword", requireAdmin, controller.searchStudents);
   router.post("/", registrationLimiter, validateStudent, controller.createStudent);
   router.get("/:id", requireAdmin, validateStudentId, controller.getStudent);
   router.put(
