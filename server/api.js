@@ -11,6 +11,8 @@ const studentFields = [
   "gender",
   "department",
   "course",
+  "yearOfStudy",
+  "admissionDate",
   "address",
 ];
 
@@ -57,7 +59,11 @@ function getStudentDetails(body) {
   const details = Object.fromEntries(
     studentFields.map((field) => [
       field,
-      typeof body[field] === "string" ? body[field].trim() : "",
+      field === "yearOfStudy"
+        ? Number(body[field])
+        : typeof body[field] === "string"
+          ? body[field].trim()
+          : "",
     ]),
   );
   const errors = validateStudentDetails(details);
@@ -80,6 +86,14 @@ function sendError(response, error) {
 
   console.error("Student API request failed.", error);
   sendJson(response, 500, { message: "An unexpected server error occurred." });
+}
+
+function isDuplicateEmailError(error) {
+  return (
+    error?.errcode === 2067 ||
+    (error?.code === "ERR_SQLITE_CONSTRAINT_UNIQUE" &&
+      /students\.email/i.test(error.message || ""))
+  );
 }
 
 export function createApiServer(
@@ -150,7 +164,30 @@ export function createApiServer(
 
       if (url.pathname === "/api/students" && request.method === "POST") {
         const details = getStudentDetails(await readJsonBody(request));
-        sendJson(response, 201, database.createStudent(details));
+        try {
+          sendJson(response, 201, database.createStudent(details));
+        } catch (error) {
+          if (isDuplicateEmailError(error)) {
+            throw new ApiError(409, "A student with this email already exists.");
+          }
+          throw error;
+        }
+        return;
+      }
+
+      const searchMatch = url.pathname.match(/^\/api\/students\/search\/(.+)$/);
+      if (searchMatch && request.method === "GET") {
+        if (!adminAuth.isAuthenticated(request)) {
+          throw new ApiError(401, "Administrator sign-in is required.");
+        }
+        let keyword;
+        try {
+          keyword = decodeURIComponent(searchMatch[1]).trim();
+        } catch {
+          throw new ApiError(400, "Search keyword is invalid.");
+        }
+        if (!keyword) throw new ApiError(400, "Search keyword cannot be empty.");
+        sendJson(response, 200, { students: database.searchStudents(keyword) });
         return;
       }
 
@@ -175,7 +212,15 @@ export function createApiServer(
             throw new ApiError(401, "Administrator sign-in is required.");
           }
           const details = getStudentDetails(await readJsonBody(request));
-          const student = database.updateStudent(id, details);
+          let student;
+          try {
+            student = database.updateStudent(id, details);
+          } catch (error) {
+            if (isDuplicateEmailError(error)) {
+              throw new ApiError(409, "A student with this email already exists.");
+            }
+            throw error;
+          }
           if (!student) throw new ApiError(404, "Student was not found.");
           sendJson(response, 200, student);
           return;

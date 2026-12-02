@@ -36,6 +36,8 @@ function StudentList({ students, hasSearch, isLoading, onEdit, onDelete }) {
             <th scope="col">Contact</th>
             <th scope="col">Department</th>
             <th scope="col">Course</th>
+            <th scope="col">Year</th>
+            <th scope="col">Admission date</th>
             <th scope="col">Actions</th>
           </tr>
         </thead>
@@ -61,6 +63,8 @@ function StudentList({ students, hasSearch, isLoading, onEdit, onDelete }) {
                 <span className="department-tag">{student.department}</span>
               </td>
               <td>{student.course}</td>
+              <td>Year {student.yearOfStudy}</td>
+              <td>{student.admissionDate}</td>
               <td>
                 <div className="row-actions">
                   <button

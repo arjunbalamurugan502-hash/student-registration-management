@@ -7,10 +7,12 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "dev": "concurrently -k -n API,WEB \"npm:server\" \"vite --host 127.0.0.1\"",
+    "dev": "concurrently -k -n API,WEB \"npm run server:dev\" \"vite --host 127.0.0.1\"",
     "build": "vite build",
     "preview": "vite preview",
-    "server": "node server/index.js",
+    "server": "npm --prefix backend start",
+    "server:dev": "npm --prefix backend run dev",
+    "sqlite:server": "node server/index.js",
     "pages:dev": "npm run build && wrangler pages dev dist --ip 127.0.0.1",
     "deploy:pages": "npm run build && wrangler pages deploy dist --project-name=student-registration-management",
     "pages:create": "wrangler pages project create student-registration-management --production-branch main",

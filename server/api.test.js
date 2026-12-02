@@ -75,6 +75,8 @@ test("student API validates, persists, updates, and deletes records", async () =
     gender: "Prefer not to say",
     department: "Computer Science",
     course: "Data Science",
+    yearOfStudy: 2,
+    admissionDate: "2024-09-01",
     address: "10 Example Street",
   };
   const createResponse = await fetch(`${baseUrl}/api/students`, {
@@ -86,6 +88,15 @@ test("student API validates, persists, updates, and deletes records", async () =
   const createdStudent = await createResponse.json();
   assert.match(createdStudent.id, /^STU-/);
   assert.equal(createdStudent.name, details.name);
+  assert.equal(createdStudent.yearOfStudy, 2);
+  assert.equal(createdStudent.admissionDate, details.admissionDate);
+
+  const duplicateResponse = await fetch(`${baseUrl}/api/students`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...details, email: details.email.toUpperCase() }),
+  });
+  assert.equal(duplicateResponse.status, 409);
 
   const listResponse = await fetch(`${baseUrl}/api/students`);
   assert.equal(listResponse.status, 401);
@@ -98,6 +109,20 @@ test("student API validates, persists, updates, and deletes records", async () =
     createdStudent.id,
   );
 
+  const searchResponse = await fetch(
+    `${baseUrl}/api/students/search/${encodeURIComponent("Jordan")}`,
+    { headers: { Cookie: sessionCookie } },
+  );
+  assert.equal((await searchResponse.json()).students[0].id, createdStudent.id);
+  const searchByIdResponse = await fetch(
+    `${baseUrl}/api/students/search/${encodeURIComponent(createdStudent.id)}`,
+    { headers: { Cookie: sessionCookie } },
+  );
+  assert.equal(
+    (await searchByIdResponse.json()).students[0].id,
+    createdStudent.id,
+  );
+
   const updatedResponse = await fetch(
     `${baseUrl}/api/students/${encodeURIComponent(createdStudent.id)}`,
     {
@@ -106,11 +131,17 @@ test("student API validates, persists, updates, and deletes records", async () =
         "Content-Type": "application/json",
         Cookie: sessionCookie,
       },
-      body: JSON.stringify({ ...details, name: "Jordan Morgan" }),
+      body: JSON.stringify({
+        ...details,
+        name: "Jordan Morgan",
+        yearOfStudy: 3,
+      }),
     },
   );
   assert.equal(updatedResponse.status, 200);
-  assert.equal((await updatedResponse.json()).name, "Jordan Morgan");
+  const updatedStudent = await updatedResponse.json();
+  assert.equal(updatedStudent.name, "Jordan Morgan");
+  assert.equal(updatedStudent.yearOfStudy, 3);
 
   const deletedResponse = await fetch(
     `${baseUrl}/api/students/${encodeURIComponent(createdStudent.id)}`,
